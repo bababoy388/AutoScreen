@@ -22,6 +22,7 @@ config = configparser.ConfigParser()
 config.read('config.ini', encoding='utf-8')
 TOKEN = config.get('Telegram', 'token')
 WEB_APP_URL = "https://billion-exhibition-complimentary-packets.trycloudflare.com"
+MINI_APP_LINK = "https://t.me/smartmill_bot?startapp"
 CONFIG_PATH = 'config.ini'
 session = AiohttpSession()
 bot = Bot(token=TOKEN, session=session)
@@ -156,11 +157,10 @@ async def cmd_menu(message: Message):
     builder.row(
         InlineKeyboardButton(
             text="Открыть веб-меню",
-            web_app=WebAppInfo(url=WEB_APP_URL)
+            url=MINI_APP_LINK  
         )
     )
     
-    # Отправляем сообщение с кнопкой
     await message.answer(
         text="Нажмите на кнопку ниже, чтобы открыть приложение:",
         reply_markup=builder.as_markup()
