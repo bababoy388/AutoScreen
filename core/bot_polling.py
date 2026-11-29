@@ -9,11 +9,12 @@ from aiogram.filters import Command
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.types import FSInputFile, BufferedInputFile
 from core.parser import Parser
+from aiogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram.utils.keyboard import InlineKeyboardBuilder
 from core.builder_graph import PlotConfig
 from core.tools import log_error
 from core.telegram_sender import TelegramSender
 from core.stop_events import check_and_handle_stop
-
 
 
 config = configparser.ConfigParser()
