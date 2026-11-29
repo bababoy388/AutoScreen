@@ -2,43 +2,231 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>TMA Test</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Настройки AutoScreen</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
+    :root {
+      --bg-color: var(--tg-theme-bg-color, #ffffff);
+      --text-color: var(--tg-theme-text-color, #000000);
+      --hint-color: var(--tg-theme-hint-color, #999999);
+      --secondary-bg: var(--tg-theme-secondary-bg-color, #f4f4f5);
+      --button-color: var(--tg-theme-button-color, #3390ec);
+    }
     body {
       font-family: -apple-system, system-ui, sans-serif;
-      padding: 20px;
-      background: var(--tg-theme-bg-color, #fff);
-      color: var(--tg-theme-text-color, #000);
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      margin: 0;
+      padding: 16px;
+      padding-bottom: 90px;
     }
-    button {
-      padding: 12px 20px;
+    h1 { font-size: 22px; margin-bottom: 20px; font-weight: 700; }
+    
+    /* Стили аккордеона */
+    .section {
+      background-color: var(--secondary-bg);
+      border-radius: 12px;
+      margin-bottom: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(0,0,0,0.05);
+    }
+    .section-header {
+      padding: 16px;
+      font-weight: 600;
       font-size: 16px;
-      border-radius: 8px;
-      border: none;
-      background: var(--tg-theme-button-color, #2481cc);
-      color: var(--tg-theme-button-text-color, #fff);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
+    .section-header::after {
+      content: '+';
+      font-size: 20px;
+      color: var(--hint-color);
+      font-weight: 400;
+    }
+    .section.open .section-header::after { content: '-'; }
+    .section-content {
+      padding: 0 16px 16px 16px;
+      display: none;
+    }
+    .section.open .section-content { display: block; }
+    
+    /* Стили полей */
+    .field { margin-bottom: 14px; }
+    .field:last-child { margin-bottom: 0; }
+    .field label {
+      display: block;
+      font-size: 13px;
+      color: var(--hint-color);
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+    input[type="text"], input[type="password"] {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(0,0,0,0.1);
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      box-sizing: border-box;
+      font-size: 15px;
+      outline: none;
+    }
+    input[type="text"]:focus, input[type="password"]:focus {
+      border-color: var(--button-color);
+    }
+    
+    /* Переключатель (Boolean) */
+    .switch-field {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+    }
+    .switch-field label { margin-bottom: 0; font-size: 15px; color: var(--text-color); }
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: #ccc;
+      transition: .4s;
+      border-radius: 24px;
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 18px; width: 18px;
+      left: 3px; bottom: 3px;
+      background-color: white;
+      transition: .4s;
+      border-radius: 50%;
+    }
+    input:checked + .slider { background-color: var(--button-color); }
+    input:checked + .slider:before { transform: translateX(20px); }
   </style>
 </head>
 <body>
-  <h1>Тест</h1>
-  <p>Страница загружена через Cloudflare Tunnel.</p>
-  <p><b>User ID:</b> <span id="uid">—</span></p>
-  <p><b>Username:</b> <span id="uname">—</span></p>
-  <p><b>Платформа:</b> <span id="plat">—</span></p>
-  <button onclick="Telegram.WebApp.showAlert('Кнопка работает!')">
-    Нажми меня
-  </button>
+  <h1>⚙️ Настройки</h1>
+  <div id="app">Загрузка...</div>
+
   <script>
-    const tg = Telegram.WebApp;
+    const tg = window.Telegram.WebApp;
     tg.ready();
     tg.expand();
-    const u = tg.initDataUnsafe?.user;
-    document.getElementById('uid').textContent = u?.id ?? 'нет данных';
-    document.getElementById('uname').textContent = u?.username ?? '—';
-    document.getElementById('plat').textContent = tg.platform;
+
+    let configData = {};
+
+    function renderUI() {
+      const app = document.getElementById('app');
+      app.innerHTML = '';
+
+      for (const [section, options] of Object.entries(configData)) {
+        const sectionDiv = document.createElement('div');
+        sectionDiv.className = 'section';
+        
+        // Автоматически открываем важные секции
+        if (['Telegram', 'Limits', 'Schedule', 'Schedule_Raw'].includes(section)) {
+          sectionDiv.classList.add('open');
+        }
+
+        let fieldsHtml = '';
+        for (const [key, value] of Object.entries(options)) {
+          const isBool = ['true', 'false'].includes(String(value).toLowerCase());
+          const isSecret = key.toLowerCase().includes('token');
+
+          if (isBool) {
+            const checked = String(value).toLowerCase() === 'true' ? 'checked' : '';
+            fieldsHtml += `
+              <div class="field switch-field">
+                <label>${key}</label>
+                <label class="switch">
+                  <input type="checkbox" data-section="${section}" data-key="${key}" ${checked}>
+                  <span class="slider"></span>
+                </label>
+              </div>`;
+          } else {
+            fieldsHtml += `
+              <div class="field">
+                <label>${key}</label>
+                <input type="${isSecret ? 'password' : 'text'}" data-section="${section}" data-key="${key}" value="${value}">
+              </div>`;
+          }
+        }
+
+        sectionDiv.innerHTML = `
+          <div class="section-header" onclick="this.parentElement.classList.toggle('open')">
+            ${section.replace('Factory_', '🏭 ')}
+          </div>
+          <div class="section-content">
+            ${fieldsHtml}
+          </div>
+        `;
+        app.appendChild(sectionDiv);
+      }
+      
+      setupMainButton();
+    }
+
+    function setupMainButton() {
+      tg.MainButton.setText('💾 Сохранить изменения');
+      tg.MainButton.show();
+      tg.MainButton.onClick(saveConfig);
+    }
+
+    async function loadConfig() {
+      try {
+        tg.MainButton.showProgress();
+        const res = await fetch('/api/config');
+        if (!res.ok) throw new Error('Ошибка загрузки');
+        configData = await res.json();
+        renderUI();
+      } catch (e) {
+        document.getElementById('app').innerHTML = `<p style="color: red;">Ошибка: ${e.message}</p>`;
+      } finally {
+        tg.MainButton.hideProgress();
+      }
+    }
+
+    async function saveConfig() {
+      tg.MainButton.showProgress();
+      
+      // Собираем данные из инпутов
+      const inputs = document.querySelectorAll('input[data-section]');
+      inputs.forEach(input => {
+        const section = input.getAttribute('data-section');
+        const key = input.getAttribute('data-key');
+        const value = input.type === 'checkbox' ? (input.checked ? 'true' : 'false') : input.value;
+        configData[section][key] = value;
+      });
+
+      try {
+        const res = await fetch('/api/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(configData)
+        });
+        
+        if (!res.ok) throw new Error('Ошибка сервера при сохранении');
+        
+        tg.showAlert('✅ Конфигурация успешно сохранена!');
+      } catch (e) {
+        tg.showAlert('❌ Ошибка сохранения: ' + e.message);
+      } finally {
+        tg.MainButton.hideProgress();
+      }
+    }
+
+    // Запуск
+    loadConfig();
   </script>
 </body>
 </html>
