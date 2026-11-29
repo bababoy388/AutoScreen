@@ -19,6 +19,7 @@ from core.stop_events import check_and_handle_stop
 config = configparser.ConfigParser()
 config.read('config.ini', encoding='utf-8')
 TOKEN = config.get('Telegram', 'token')
+WEB_APP_URL = "https://billion-exhibition-complimentary-packets.trycloudflare.com"
 CONFIG_PATH = 'config.ini'
 session = AiohttpSession()
 bot = Bot(token=TOKEN, session=session)
@@ -146,6 +147,22 @@ async def cmd_help(message: types.Message):
         "/add_user <ID> — добавить пользователя в список разрешённых"
     )
     await message.answer(text)
+
+@router.message(F.text == "/menu")
+async def cmd_menu(message: Message):
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(
+            text="🚀 Открыть приложение",
+            web_app=WebAppInfo(url=WEB_APP_URL)
+        )
+    )
+    
+    # Отправляем сообщение с кнопкой
+    await message.answer(
+        text="Нажмите на кнопку ниже, чтобы открыть приложение:",
+        reply_markup=builder.as_markup()
+    )
 
 @dp.message(Command("raw_mode"))
 async def cmd_raw_mode(message: types.Message):
