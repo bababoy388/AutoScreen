@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TMA Test</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    body {
+      font-family: -apple-system, system-ui, sans-serif;
+      padding: 20px;
+      background: var(--tg-theme-bg-color, #fff);
+      color: var(--tg-theme-text-color, #000);
+    }
+    button {
+      padding: 12px 20px;
+      font-size: 16px;
+      border-radius: 8px;
+      border: none;
+      background: var(--tg-theme-button-color, #2481cc);
+      color: var(--tg-theme-button-text-color, #fff);
+    }
+  </style>
+</head>
+<body>
+  <h1>Тест</h1>
+  <p>Страница загружена через Cloudflare Tunnel.</p>
+  <p><b>User ID:</b> <span id="uid">—</span></p>
+  <p><b>Username:</b> <span id="uname">—</span></p>
+  <p><b>Платформа:</b> <span id="plat">—</span></p>
+  <button onclick="Telegram.WebApp.showAlert('Кнопка работает!')">
+    Нажми меня
+  </button>
+  <script>
+    const tg = Telegram.WebApp;
+    tg.ready();
+    tg.expand();
+    const u = tg.initDataUnsafe?.user;
+    document.getElementById('uid').textContent = u?.id ?? 'нет данных';
+    document.getElementById('uname').textContent = u?.username ?? '—';
+    document.getElementById('plat').textContent = tg.platform;
+  </script>
+</body>
+</html>
