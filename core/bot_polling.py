@@ -149,12 +149,12 @@ async def cmd_help(message: types.Message):
     )
     await message.answer(text)
 
-@router.message(F.text == "/menu")
+@dp.message(Command("menu"))
 async def cmd_menu(message: Message):
     builder = InlineKeyboardBuilder()
     builder.row(
         InlineKeyboardButton(
-            text="🚀 Открыть приложение",
+            text="Открыть веб-меню",
             web_app=WebAppInfo(url=WEB_APP_URL)
         )
     )
