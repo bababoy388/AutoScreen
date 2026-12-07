@@ -401,8 +401,6 @@ async def _process_graph_task(req: GraphRequest, from_dt: datetime, right_dt: da
         except Exception as e:
             await _tg_send_message(chat_id, f"❌ Ошибка {section}: {e}")
 
-    await _tg_send_message(chat_id, f"✅ Готово за {time_range_str}")
-
 
 async def _process_raw_task(req: GraphRequest, from_dt: datetime, right_dt: datetime,
                             sections: list, chat_id: int):

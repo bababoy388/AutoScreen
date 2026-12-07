@@ -224,19 +224,6 @@
     </div>
     <button id="raw-sched-save" class="btn btn-primary" style="width:100%">💾 Сохранить</button>
   </div>
-
-  <div class="card">
-    <h3>📏 Лимиты периода</h3>
-    <div class="field">
-      <label>Максимум для графиков (мин)</label>
-      <input id="lim-graph" type="number" min="1" placeholder="2880">
-    </div>
-    <div class="field">
-      <label>Максимум для сырых данных (мин)</label>
-      <input id="lim-raw" type="number" min="1" placeholder="30">
-    </div>
-    <button id="limits-save" class="btn btn-primary" style="width:100%">💾 Сохранить лимиты</button>
-  </div>
 </div>
 
 <!-- ======================== CONFIG TAB ======================== -->
@@ -371,10 +358,6 @@ async function loadScheduleValues() {
   document.getElementById('raw-sched-mode').value = raw.mode || '';
   document.getElementById('raw-sched-time').value = raw.time || '';
   document.getElementById('raw-sched-interval').value = raw.interval_minutes || '';
-
-  const limits = cfg['Limits'] || {};
-  document.getElementById('lim-graph').value = limits.max_graph_minutes || '';
-  document.getElementById('lim-raw').value = limits.max_raw_minutes || '';
 }
 
 function setupScheduleTab() {
@@ -405,22 +388,6 @@ function setupScheduleTab() {
         }),
       });
       tg.showAlert('✅ Расписание сырых данных сохранено');
-    } catch (e) { tg.showAlert('❌ ' + e.message); }
-  });
-
-  document.getElementById('limits-save').addEventListener('click', async () => {
-    const g = parseInt(document.getElementById('lim-graph').value, 10);
-    const r = parseInt(document.getElementById('lim-raw').value, 10);
-    try {
-      await api('/api/limits', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          max_graph_minutes: isNaN(g) ? null : g,
-          max_raw_minutes: isNaN(r) ? null : r,
-        }),
-      });
-      tg.showAlert('✅ Лимиты сохранены');
     } catch (e) { tg.showAlert('❌ ' + e.message); }
   });
 }
