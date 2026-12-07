@@ -50,6 +50,24 @@ def is_user_allowed(user_id: int) -> bool:
     return user_id in allowed
 
 
+def get_target_chat_id() -> int:
+    """Читает chat_id из [Telegram]."""
+    cfg = read_config()
+    val = cfg.get('Telegram', 'chat_id', fallback='').strip()
+    if not val:
+        raise HTTPException(
+            status_code=500,
+            detail="Не задан chat_id в секции [Telegram] файла config.ini",
+        )
+    try:
+        return int(val)
+    except ValueError:
+        raise HTTPException(
+            status_code=500,
+            detail=f"chat_id должен быть числом, получено: {val!r}",
+        )
+
+
 # ---------- Bot instance (только для отправки, без polling) ----------
 
 _bot: Optional[Bot] = None
@@ -120,8 +138,7 @@ async def _tg_send_document(chat_id: int, data: bytes, filename: str, caption: s
 # ---------- Модели ----------
 
 class GraphRequest(BaseModel):
-    user_id: int                      # для проверки прав
-    chat_id: Optional[int] = None     # куда слать (по умолчанию = user_id)
+    user_id: int                      # только для проверки прав
     factory: Optional[str] = None     # None = все
     minutes: int
     right_dt: Optional[str] = None    # ISO UTC, None = now
@@ -185,6 +202,28 @@ async def list_factories():
                 "name": config.get(section, 'msg', fallback=section),
             })
     return result
+
+
+@app.get("/api/target")
+async def get_target():
+    """Возвращает информацию о целевой группе (для UI)."""
+    cfg = read_config()
+    val = cfg.get('Telegram', 'chat_id', fallback='').strip()
+    if not val:
+        return {"configured": False}
+    try:
+        cid = int(val)
+    except ValueError:
+        return {"configured": False, "error": f"invalid chat_id: {val!r}"}
+
+    title = str(cid)
+    try:
+        chat = await get_bot().get_chat(cid)
+        title = chat.title or chat.username or str(cid)
+    except Exception:
+        pass  # бот не в чате / нет доступа — покажем ID
+
+    return {"configured": True, "chat_id": cid, "title": title}
 
 
 # ---------- Расписание / лимиты ----------
@@ -296,11 +335,11 @@ def _validate_graph_request(req: GraphRequest, config_key: str, default_limit: i
 
 # ---------- Background-задачи ----------
 
-async def _process_graph_task(req: GraphRequest, from_dt: datetime, right_dt: datetime, sections: list):
+async def _process_graph_task(req: GraphRequest, from_dt: datetime, right_dt: datetime,
+                              sections: list, chat_id: int):
     config = read_config()
     plotter = PlotConfig(CONFIG_PATH)
     time_range_str = f"{from_dt:%Y-%m-%d %H:%M} – {right_dt:%Y-%m-%d %H:%M}"
-    chat_id = req.chat_id or req.user_id
 
     for section in sections:
         params = dict(config.items(section))
@@ -349,11 +388,11 @@ async def _process_graph_task(req: GraphRequest, from_dt: datetime, right_dt: da
     await _tg_send_message(chat_id, f"✅ Готово за {time_range_str}")
 
 
-async def _process_raw_task(req: GraphRequest, from_dt: datetime, right_dt: datetime, sections: list):
+async def _process_raw_task(req: GraphRequest, from_dt: datetime, right_dt: datetime,
+                            sections: list, chat_id: int):
     config = read_config()
     raw_plotter = RawPlotConfig(CONFIG_PATH)
     time_range_str = f"{from_dt:%Y-%m-%d %H:%M} – {right_dt:%Y-%m-%d %H:%M}"
-    chat_id = req.chat_id or req.user_id
 
     for section in sections:
         params = dict(config.items(section))
@@ -408,25 +447,47 @@ async def _process_raw_task(req: GraphRequest, from_dt: datetime, right_dt: date
 async def get_graph(req: GraphRequest, background_tasks: BackgroundTasks):
     config, from_dt, right_dt, sections = _validate_graph_request(req, 'max_graph_minutes', 2880)
     time_range_str = f"{from_dt:%Y-%m-%d %H:%M} – {right_dt:%Y-%m-%d %H:%M}"
-    chat_id = req.chat_id or req.user_id
+    chat_id = get_target_chat_id()
 
-    # Синхронно шлём «принял в работу», чтобы сообщение было в чате ДО закрытия WebApp
-    await _tg_send_message(chat_id, f"⏳ Строю графики за {time_range_str}...")
+    # Синхронно — если не получилось, фронт покажет ошибку и НЕ закроет WebApp
+    try:
+        await get_bot().send_message(
+            chat_id, f"⏳ Строю графики за {time_range_str}..."
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Не могу отправить сообщение в чат {chat_id}: {e}. "
+                f"Проверьте, что бот в этой группе и имеет право писать."
+            ),
+        )
 
-    background_tasks.add_task(_process_graph_task, req, from_dt, right_dt, sections)
-    return {"status": "started", "time_range": time_range_str}
+    background_tasks.add_task(_process_graph_task, req, from_dt, right_dt, sections, chat_id)
+    return {"status": "started", "time_range": time_range_str, "chat_id": chat_id}
 
 
 @app.post("/api/raw")
 async def get_raw(req: GraphRequest, background_tasks: BackgroundTasks):
     config, from_dt, right_dt, sections = _validate_graph_request(req, 'max_raw_minutes', 30)
     time_range_str = f"{from_dt:%Y-%m-%d %H:%M} – {right_dt:%Y-%m-%d %H:%M}"
-    chat_id = req.chat_id or req.user_id
+    chat_id = get_target_chat_id()
 
-    await _tg_send_message(chat_id, f"⏳ Загружаю сырые данные за {time_range_str}...")
+    try:
+        await get_bot().send_message(
+            chat_id, f"⏳ Загружаю сырые данные за {time_range_str}..."
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Не могу отправить сообщение в чат {chat_id}: {e}. "
+                f"Проверьте, что бот в этой группе и имеет право писать."
+            ),
+        )
 
-    background_tasks.add_task(_process_raw_task, req, from_dt, right_dt, sections)
-    return {"status": "started", "time_range": time_range_str}
+    background_tasks.add_task(_process_raw_task, req, from_dt, right_dt, sections, chat_id)
+    return {"status": "started", "time_range": time_range_str, "chat_id": chat_id}
 
 
 if __name__ == '__main__':
