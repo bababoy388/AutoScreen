@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Настройки AutoScreen</title>
+  <title>AutoScreen</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -12,18 +12,192 @@
       --hint-color: var(--tg-theme-hint-color, #999999);
       --secondary-bg: var(--tg-theme-secondary-bg-color, #f4f4f5);
       --button-color: var(--tg-theme-button-color, #3390ec);
+      --button-text: var(--tg-theme-button-text-color, #ffffff);
+      --link-color: var(--tg-theme-link-color, #2678b6);
+      --danger: #e53935;
+      --ok: #2e7d32;
+      --warn: #f57c00;
     }
+    * { box-sizing: border-box; }
     body {
       font-family: -apple-system, system-ui, sans-serif;
       background-color: var(--bg-color);
       color: var(--text-color);
       margin: 0;
-      padding: 16px;
-      padding-bottom: 90px;
+      padding: 12px;
+      padding-bottom: 24px;
+      font-size: 15px;
     }
-    h1 { font-size: 22px; margin-bottom: 20px; font-weight: 700; }
-    
-    /* Стили аккордеона */
+    h1 { font-size: 20px; margin: 0 0 12px 0; font-weight: 700; }
+    h3 { font-size: 15px; margin: 0 0 10px 0; font-weight: 600; }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: var(--secondary-bg);
+      padding: 4px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+      overflow-x: auto;
+    }
+    .tabs button {
+      flex: 1 0 auto;
+      padding: 9px 10px;
+      border: none;
+      background: transparent;
+      color: var(--text-color);
+      border-radius: 9px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .tabs button.active {
+      background: var(--bg-color);
+      font-weight: 600;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08);
+    }
+
+    /* Tab panes */
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    /* Cards */
+    .card {
+      background: var(--secondary-bg);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+      border: 1px solid rgba(0,0,0,0.05);
+    }
+
+    /* Fields */
+    .field { margin-bottom: 12px; }
+    .field:last-child { margin-bottom: 0; }
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: var(--hint-color);
+      margin-bottom: 6px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    input[type="text"], input[type="password"], input[type="number"],
+    input[type="datetime-local"], select {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(0,0,0,0.1);
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      font-size: 15px;
+      outline: none;
+      font-family: inherit;
+    }
+    input:focus, select:focus { border-color: var(--button-color); }
+
+    /* Quick buttons */
+    .quick-buttons {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .quick-buttons button {
+      flex: 1 0 auto;
+      padding: 7px 10px;
+      border: 1px solid rgba(0,0,0,0.1);
+      background: var(--bg-color);
+      color: var(--text-color);
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .quick-buttons button:active { background: var(--secondary-bg); }
+
+    /* Action buttons */
+    .btn-row { display: flex; gap: 8px; margin-top: 6px; }
+    .btn {
+      padding: 12px 16px;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .btn-primary { background: var(--button-color); color: var(--button-text); flex: 1; }
+    .btn-secondary { background: var(--secondary-bg); color: var(--text-color); flex: 1; border: 1px solid rgba(0,0,0,0.1); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Results */
+    .time-range {
+      font-size: 13px;
+      color: var(--hint-color);
+      margin-bottom: 10px;
+      text-align: center;
+    }
+    .result-card {
+      background: var(--secondary-bg);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+      border: 1px solid rgba(0,0,0,0.05);
+    }
+    .result-card img {
+      width: 100%;
+      border-radius: 8px;
+      margin-top: 8px;
+      display: block;
+      cursor: pointer;
+      background: #fff;
+    }
+    .result-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .result-header strong { font-size: 15px; }
+    .badge {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 20px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .badge-ok { background: rgba(46,125,50,.12); color: var(--ok); }
+    .badge-warn { background: rgba(245,124,0,.12); color: var(--warn); }
+    .badge-error { background: rgba(229,57,53,.12); color: var(--danger); }
+    .error-text {
+      font-size: 12px;
+      color: var(--danger);
+      margin-top: 6px;
+      word-break: break-word;
+    }
+    .btn-download {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 9px 14px;
+      background: var(--button-color);
+      color: var(--button-text);
+      border-radius: 8px;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .empty-hint {
+      text-align: center;
+      color: var(--hint-color);
+      padding: 24px 12px;
+      font-size: 14px;
+    }
+
+    /* Config accordion */
     .section {
       background-color: var(--secondary-bg);
       border-radius: 12px;
@@ -34,199 +208,526 @@
     .section-header {
       padding: 16px;
       font-weight: 600;
-      font-size: 16px;
+      font-size: 15px;
       cursor: pointer;
       display: flex;
       justify-content: space-between;
       align-items: center;
     }
     .section-header::after {
-      content: '+';
-      font-size: 20px;
-      color: var(--hint-color);
-      font-weight: 400;
+      content: '+'; font-size: 20px; color: var(--hint-color); font-weight: 400;
     }
     .section.open .section-header::after { content: '-'; }
-    .section-content {
-      padding: 0 16px 16px 16px;
-      display: none;
-    }
+    .section-content { padding: 0 16px 16px 16px; display: none; }
     .section.open .section-content { display: block; }
-    
-    /* Стили полей */
-    .field { margin-bottom: 14px; }
-    .field:last-child { margin-bottom: 0; }
-    .field label {
-      display: block;
-      font-size: 13px;
-      color: var(--hint-color);
-      margin-bottom: 6px;
-      font-weight: 500;
-    }
-    input[type="text"], input[type="password"] {
-      width: 100%;
-      padding: 12px;
-      border-radius: 10px;
-      border: 1px solid rgba(0,0,0,0.1);
-      background-color: var(--bg-color);
-      color: var(--text-color);
-      box-sizing: border-box;
-      font-size: 15px;
-      outline: none;
-    }
-    input[type="text"]:focus, input[type="password"]:focus {
-      border-color: var(--button-color);
-    }
-    
-    /* Переключатель (Boolean) */
+
     .switch-field {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
+      display: flex; justify-content: space-between; align-items: center;
       padding: 8px 0;
     }
-    .switch-field label { margin-bottom: 0; font-size: 15px; color: var(--text-color); }
-    .switch {
-      position: relative;
-      display: inline-block;
-      width: 44px;
-      height: 24px;
-    }
+    .switch-field label { margin-bottom: 0; font-size: 14px; color: var(--text-color); text-transform: none; letter-spacing: normal; }
+    .switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
     .switch input { opacity: 0; width: 0; height: 0; }
     .slider {
-      position: absolute;
-      cursor: pointer;
-      top: 0; left: 0; right: 0; bottom: 0;
-      background-color: #ccc;
-      transition: .4s;
-      border-radius: 24px;
+      position: absolute; cursor: pointer; inset: 0;
+      background-color: #ccc; transition: .3s; border-radius: 24px;
     }
     .slider:before {
-      position: absolute;
-      content: "";
-      height: 18px; width: 18px;
-      left: 3px; bottom: 3px;
-      background-color: white;
-      transition: .4s;
-      border-radius: 50%;
+      position: absolute; content: ""; height: 18px; width: 18px;
+      left: 3px; bottom: 3px; background: #fff; transition: .3s; border-radius: 50%;
     }
     input:checked + .slider { background-color: var(--button-color); }
     input:checked + .slider:before { transform: translateX(20px); }
+
+    #info-content {
+      white-space: pre-wrap;
+      font-family: ui-monospace, monospace;
+      font-size: 12px;
+      background: var(--secondary-bg);
+      padding: 14px;
+      border-radius: 12px;
+      overflow-x: auto;
+      line-height: 1.55;
+    }
+
+    .loading-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.35);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 500;
+    }
+    .loading-overlay.show { display: flex; }
   </style>
 </head>
 <body>
-  <h1>⚙️ Настройки</h1>
-  <div id="app">Загрузка...</div>
 
-  <script>
-    const tg = window.Telegram.WebApp;
-    tg.ready();
-    tg.expand();
+<h1>📊 AutoScreen</h1>
 
-    let configData = {};
+<div class="tabs">
+  <button data-tab="graphs" class="active">📈 Графики</button>
+  <button data-tab="schedule">📅 Расписание</button>
+  <button data-tab="config">⚙️ Настройки</button>
+  <button data-tab="info">ℹ️ Инфо</button>
+</div>
 
-    function renderUI() {
-      const app = document.getElementById('app');
-      app.innerHTML = '';
+<!-- ======================== GRAPHS TAB ======================== -->
+<div id="tab-graphs" class="tab-pane active">
+  <div class="card">
+    <div class="field">
+      <label>Завод</label>
+      <select id="factory-select"><option value="">Все заводы</option></select>
+    </div>
 
-      for (const [section, options] of Object.entries(configData)) {
-        const sectionDiv = document.createElement('div');
-        sectionDiv.className = 'section';
-        
-        // Автоматически открываем важные секции
-        if (['Telegram', 'Limits', 'Schedule', 'Schedule_Raw'].includes(section)) {
-          sectionDiv.classList.add('open');
-        }
+    <div class="field">
+      <label>Период (минут)</label>
+      <input id="minutes-input" type="number" value="60" min="1" step="1">
+      <div class="quick-buttons">
+        <button data-min="15">15 мин</button>
+        <button data-min="60">1 ч</button>
+        <button data-min="180">3 ч</button>
+        <button data-min="720">12 ч</button>
+        <button data-min="1440">1 день</button>
+        <button data-min="2880">2 дня</button>
+      </div>
+    </div>
 
-        let fieldsHtml = '';
-        for (const [key, value] of Object.entries(options)) {
-          const isBool = ['true', 'false'].includes(String(value).toLowerCase());
-          const isSecret = key.toLowerCase().includes('token');
+    <div class="field">
+      <label>До (пусто = сейчас)</label>
+      <input id="right-dt" type="datetime-local">
+    </div>
 
-          if (isBool) {
-            const checked = String(value).toLowerCase() === 'true' ? 'checked' : '';
-            fieldsHtml += `
-              <div class="field switch-field">
-                <label>${key}</label>
-                <label class="switch">
-                  <input type="checkbox" data-section="${section}" data-key="${key}" ${checked}>
-                  <span class="slider"></span>
-                </label>
-              </div>`;
-          } else {
-            fieldsHtml += `
-              <div class="field">
-                <label>${key}</label>
-                <input type="${isSecret ? 'password' : 'text'}" data-section="${section}" data-key="${key}" value="${value}">
-              </div>`;
-          }
-        }
+    <div class="btn-row">
+      <button id="btn-graph" class="btn btn-primary">📊 График</button>
+      <button id="btn-raw" class="btn btn-secondary">📄 Сырые</button>
+    </div>
+  </div>
 
-        sectionDiv.innerHTML = `
-          <div class="section-header" onclick="this.parentElement.classList.toggle('open')">
-            ${section.replace('Factory_', '🏭 ')}
-          </div>
-          <div class="section-content">
-            ${fieldsHtml}
-          </div>
-        `;
-        app.appendChild(sectionDiv);
-      }
-      
-      setupMainButton();
+  <div id="results">
+    <div class="empty-hint">Выберите завод и период, затем нажмите кнопку.</div>
+  </div>
+</div>
+
+<!-- ======================== SCHEDULE TAB ======================== -->
+<div id="tab-schedule" class="tab-pane">
+  <div class="card">
+    <h3>📊 Глобальное расписание графиков</h3>
+    <div class="field">
+      <label>Режим</label>
+      <select id="sched-mode">
+        <option value="">— не задан —</option>
+        <option value="once">once (однократно)</option>
+        <option value="daily">daily (ежедневно)</option>
+        <option value="interval">interval (интервал)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Время (через запятую, HH:MM)</label>
+      <input id="sched-time" type="text" placeholder="09:00, 18:00">
+    </div>
+    <div class="field">
+      <label>Интервал (минут)</label>
+      <input id="sched-interval" type="number" min="1" placeholder="60">
+    </div>
+    <button id="sched-save" class="btn btn-primary" style="width:100%">💾 Сохранить</button>
+  </div>
+
+  <div class="card">
+    <h3>📄 Глобальное расписание сырых данных</h3>
+    <div class="field">
+      <label>Режим</label>
+      <select id="raw-sched-mode">
+        <option value="">— не задан —</option>
+        <option value="once">once (однократно)</option>
+        <option value="daily">daily (ежедневно)</option>
+        <option value="interval">interval (интервал)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Время (через запятую, HH:MM)</label>
+      <input id="raw-sched-time" type="text" placeholder="09:00">
+    </div>
+    <div class="field">
+      <label>Интервал (минут)</label>
+      <input id="raw-sched-interval" type="number" min="1" placeholder="60">
+    </div>
+    <button id="raw-sched-save" class="btn btn-primary" style="width:100%">💾 Сохранить</button>
+  </div>
+
+  <div class="card">
+    <h3>📏 Лимиты периода</h3>
+    <div class="field">
+      <label>Максимум для графиков (мин)</label>
+      <input id="lim-graph" type="number" min="1" placeholder="2880">
+    </div>
+    <div class="field">
+      <label>Максимум для сырых данных (мин)</label>
+      <input id="lim-raw" type="number" min="1" placeholder="30">
+    </div>
+    <button id="limits-save" class="btn btn-primary" style="width:100%">💾 Сохранить лимиты</button>
+  </div>
+</div>
+
+<!-- ======================== CONFIG TAB ======================== -->
+<div id="tab-config" class="tab-pane">
+  <div id="config-app"><div class="empty-hint">Загрузка…</div></div>
+</div>
+
+<!-- ======================== INFO TAB ======================== -->
+<div id="tab-info" class="tab-pane">
+  <pre id="info-content">Загрузка…</pre>
+</div>
+
+<div id="loading" class="loading-overlay">Загрузка…</div>
+
+<script>
+const tg = window.Telegram.WebApp;
+tg.ready();
+tg.expand();
+
+const state = {
+  activeTab: 'graphs',
+  config: {},
+};
+
+// ---------- Helpers ----------
+function showLoading(text = 'Загрузка…') {
+  const el = document.getElementById('loading');
+  el.textContent = text;
+  el.classList.add('show');
+}
+function hideLoading() {
+  document.getElementById('loading').classList.remove('show');
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, opts);
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`;
+    try {
+      const j = await res.json();
+      if (j.detail) msg = j.detail;
+    } catch (_) {}
+    throw new Error(msg);
+  }
+  return res.json();
+}
+
+// ---------- Tabs ----------
+function setupTabs() {
+  document.querySelectorAll('.tabs button').forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+}
+
+function switchTab(tab) {
+  state.activeTab = tab;
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.id === `tab-${tab}`));
+
+  // MainButton только на вкладке настроек
+  if (tab === 'config') {
+    tg.MainButton.setText('💾 Сохранить настройки');
+    tg.MainButton.onClick(saveConfigFromUI);
+    tg.MainButton.show();
+  } else {
+    tg.MainButton.hide();
+  }
+
+  if (tab === 'info') loadInfo();
+}
+
+// ---------- Factories dropdown ----------
+async function loadFactories() {
+  const factories = await api('/api/factories');
+  const select = document.getElementById('factory-select');
+  for (const f of factories) {
+    const opt = document.createElement('option');
+    opt.value = f.key;
+    opt.textContent = `${f.name} (${f.key})`;
+    select.appendChild(opt);
+  }
+}
+
+// ---------- Graphs tab ----------
+function setupGraphsTab() {
+  document.querySelectorAll('.quick-buttons button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.getElementById('minutes-input').value = btn.dataset.min;
+    });
+  });
+
+  document.getElementById('btn-graph').addEventListener('click', () => runGraphRequest('/api/graph', 'graph'));
+  document.getElementById('btn-raw').addEventListener('click', () => runGraphRequest('/api/raw', 'raw'));
+}
+
+async function runGraphRequest(endpoint, kind) {
+  const factory = document.getElementById('factory-select').value || null;
+  const minutes = parseInt(document.getElementById('minutes-input').value, 10);
+  const rightInput = document.getElementById('right-dt').value;
+
+  if (!minutes || minutes <= 0) {
+    tg.showAlert('Укажите период в минутах');
+    return;
+  }
+
+  const payload = { factory, minutes };
+  if (rightInput) {
+    // datetime-local -> UTC ISO
+    payload.right_dt = new Date(rightInput).toISOString();
+  }
+
+  const btn = document.getElementById(kind === 'graph' ? 'btn-graph' : 'btn-raw');
+  btn.disabled = true;
+  showLoading(kind === 'graph' ? 'Строю графики…' : 'Загружаю сырые данные…');
+
+  try {
+    const data = await api(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    renderResults(data, kind);
+    tg.HapticFeedback.notificationOccurred('success');
+  } catch (e) {
+    document.getElementById('results').innerHTML = `<div class="empty-hint" style="color:var(--danger)">❌ ${e.message}</div>`;
+    tg.showAlert('Ошибка: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    hideLoading();
+  }
+}
+
+function renderResults(data, kind) {
+  const container = document.getElementById('results');
+  container.innerHTML = `<div class="time-range">📅 ${data.time_range}</div>`;
+
+  if (!data.results.length) {
+    container.innerHTML += `<div class="empty-hint">Нет результатов</div>`;
+    return;
+  }
+
+  for (const r of data.results) {
+    const card = document.createElement('div');
+    card.className = 'result-card';
+
+    let header = `<div class="result-header"><strong>${r.name}</strong>`;
+    if (r.status === 'ok') header += `<span class="badge badge-ok">OK</span>`;
+    else if (r.status === 'empty') header += `<span class="badge badge-warn">Нет данных</span>`;
+    else if (r.status === 'unavailable') header += `<span class="badge badge-error">Недоступна</span>`;
+    else header += `<span class="badge badge-error">Ошибка</span>`;
+    header += `</div>`;
+
+    let body = '';
+    if (r.image_url) {
+      body += `<img src="${r.image_url}" loading="lazy" alt="${r.name}" onclick="window.open('${r.image_url}', '_blank')">`;
+    }
+    if (r.csv_url) {
+      body += `<a href="${r.csv_url}" download="${r.csv_filename}" class="btn-download">📥 ${r.csv_filename}</a>`;
+    }
+    if (r.error && r.status === 'error') {
+      body += `<div class="error-text">${r.error}</div>`;
     }
 
-    function setupMainButton() {
-      tg.MainButton.setText('💾 Сохранить изменения');
-      tg.MainButton.show();
-      tg.MainButton.onClick(saveConfig);
-    }
+    card.innerHTML = header + body;
+    container.appendChild(card);
+  }
+}
 
-    async function loadConfig() {
-      try {
-        tg.MainButton.showProgress();
-        const res = await fetch('/api/config');
-        if (!res.ok) throw new Error('Ошибка загрузки');
-        configData = await res.json();
-        renderUI();
-      } catch (e) {
-        document.getElementById('app').innerHTML = `<p style="color: red;">Ошибка: ${e.message}</p>`;
-      } finally {
-        tg.MainButton.hideProgress();
-      }
-    }
+// ---------- Schedule tab ----------
+async function loadScheduleValues() {
+  const cfg = await api('/api/config');
+  state.config = cfg;
 
-    async function saveConfig() {
-      tg.MainButton.showProgress();
-      
-      // Собираем данные из инпутов
-      const inputs = document.querySelectorAll('input[data-section]');
-      inputs.forEach(input => {
-        const section = input.getAttribute('data-section');
-        const key = input.getAttribute('data-key');
-        const value = input.type === 'checkbox' ? (input.checked ? 'true' : 'false') : input.value;
-        configData[section][key] = value;
+  const sched = cfg['Schedule'] || {};
+  document.getElementById('sched-mode').value = sched.mode || '';
+  document.getElementById('sched-time').value = sched.time || '';
+  document.getElementById('sched-interval').value = sched.interval_minutes || '';
+
+  const raw = cfg['Schedule_Raw'] || {};
+  document.getElementById('raw-sched-mode').value = raw.mode || '';
+  document.getElementById('raw-sched-time').value = raw.time || '';
+  document.getElementById('raw-sched-interval').value = raw.interval_minutes || '';
+
+  const limits = cfg['Limits'] || {};
+  document.getElementById('lim-graph').value = limits.max_graph_minutes || '';
+  document.getElementById('lim-raw').value = limits.max_raw_minutes || '';
+}
+
+function setupScheduleTab() {
+  document.getElementById('sched-save').addEventListener('click', async () => {
+    try {
+      await api('/api/schedule/Schedule', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: document.getElementById('sched-mode').value || null,
+          time: document.getElementById('sched-time').value || null,
+          interval_minutes: document.getElementById('sched-interval').value || null,
+        }),
       });
+      tg.showAlert('✅ Расписание графиков сохранено');
+    } catch (e) {
+      tg.showAlert('❌ ' + e.message);
+    }
+  });
 
-      try {
-        const res = await fetch('/api/config', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(configData)
-        });
-        
-        if (!res.ok) throw new Error('Ошибка сервера при сохранении');
-        
-        tg.showAlert('✅ Конфигурация успешно сохранена!');
-      } catch (e) {
-        tg.showAlert('❌ Ошибка сохранения: ' + e.message);
-      } finally {
-        tg.MainButton.hideProgress();
+  document.getElementById('raw-sched-save').addEventListener('click', async () => {
+    try {
+      await api('/api/schedule/Schedule_Raw', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: document.getElementById('raw-sched-mode').value || null,
+          time: document.getElementById('raw-sched-time').value || null,
+          interval_minutes: document.getElementById('raw-sched-interval').value || null,
+        }),
+      });
+      tg.showAlert('✅ Расписание сырых данных сохранено');
+    } catch (e) {
+      tg.showAlert('❌ ' + e.message);
+    }
+  });
+
+  document.getElementById('limits-save').addEventListener('click', async () => {
+    const g = parseInt(document.getElementById('lim-graph').value, 10);
+    const r = parseInt(document.getElementById('lim-raw').value, 10);
+    try {
+      await api('/api/limits', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          max_graph_minutes: isNaN(g) ? null : g,
+          max_raw_minutes: isNaN(r) ? null : r,
+        }),
+      });
+      tg.showAlert('✅ Лимиты сохранены');
+    } catch (e) {
+      tg.showAlert('❌ ' + e.message);
+    }
+  });
+}
+
+// ---------- Config tab ----------
+async function loadConfig() {
+  try {
+    const cfg = await api('/api/config');
+    state.config = cfg;
+    renderConfigUI(cfg);
+  } catch (e) {
+    document.getElementById('config-app').innerHTML =
+      `<div class="empty-hint" style="color:var(--danger)">Ошибка: ${e.message}</div>`;
+  }
+}
+
+function renderConfigUI(cfg) {
+  const app = document.getElementById('config-app');
+  app.innerHTML = '';
+
+  for (const [section, options] of Object.entries(cfg)) {
+    const sectionDiv = document.createElement('div');
+    sectionDiv.className = 'section';
+    if (['Telegram', 'Limits', 'Schedule', 'Schedule_Raw'].includes(section)) {
+      sectionDiv.classList.add('open');
+    }
+
+    let fieldsHtml = '';
+    for (const [key, value] of Object.entries(options)) {
+      const isBool = ['true', 'false'].includes(String(value).toLowerCase());
+      const isSecret = key.toLowerCase().includes('token');
+
+      if (isBool) {
+        const checked = String(value).toLowerCase() === 'true' ? 'checked' : '';
+        fieldsHtml += `
+          <div class="field switch-field">
+            <label>${key}</label>
+            <label class="switch">
+              <input type="checkbox" data-section="${section}" data-key="${key}" ${checked}>
+              <span class="slider"></span>
+            </label>
+          </div>`;
+      } else {
+        const safeVal = String(value).replace(/"/g, '&quot;');
+        fieldsHtml += `
+          <div class="field">
+            <label>${key}</label>
+            <input type="${isSecret ? 'password' : 'text'}" data-section="${section}" data-key="${key}" value="${safeVal}">
+          </div>`;
       }
     }
 
-    // Запуск
-    loadConfig();
-  </script>
+    sectionDiv.innerHTML = `
+      <div class="section-header" onclick="this.parentElement.classList.toggle('open')">
+        ${section.replace('Factory_', '🏭 ')}
+      </div>
+      <div class="section-content">${fieldsHtml}</div>
+    `;
+    app.appendChild(sectionDiv);
+  }
+}
+
+async function saveConfigFromUI() {
+  showLoading('Сохраняю…');
+  const inputs = document.querySelectorAll('#config-app input[data-section]');
+  const payload = {};
+  inputs.forEach(input => {
+    const s = input.getAttribute('data-section');
+    const k = input.getAttribute('data-key');
+    const v = input.type === 'checkbox' ? (input.checked ? 'true' : 'false') : input.value;
+    if (!payload[s]) payload[s] = {};
+    payload[s][k] = v;
+  });
+
+  try {
+    await api('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    tg.showAlert('✅ Настройки сохранены');
+    // Обновим кэш и schedule-вкладку
+    state.config = await api('/api/config');
+    await loadScheduleValues();
+  } catch (e) {
+    tg.showAlert('❌ ' + e.message);
+  } finally {
+    hideLoading();
+  }
+}
+
+// ---------- Info tab ----------
+async function loadInfo() {
+  const el = document.getElementById('info-content');
+  try {
+    const data = await api('/api/info');
+    el.textContent = data.text;
+  } catch (e) {
+    el.textContent = 'Ошибка: ' + e.message;
+  }
+}
+
+// ---------- Init ----------
+async function init() {
+  setupTabs();
+  setupGraphsTab();
+  setupScheduleTab();
+
+  try {
+    await loadFactories();
+    await loadScheduleValues();
+    await loadConfig();
+  } catch (e) {
+    tg.showAlert('Ошибка инициализации: ' + e.message);
+  }
+
+  switchTab('graphs');
+}
+
+init();
+</script>
 </body>
 </html>
