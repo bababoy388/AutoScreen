@@ -95,9 +95,9 @@ async def _shutdown():
 
 # ---------- Утилиты ----------
 
-def _parse_right_dt(s: Optional[str]) -> datetime:
+def _parse_dt(s: Optional[str]) -> Optional[datetime]:
     if not s:
-        return datetime.now().astimezone()
+        return None
     try:
         dt = datetime.fromisoformat(s.replace('Z', '+00:00'))
         if dt.tzinfo is None:
@@ -141,7 +141,7 @@ class GraphRequest(BaseModel):
     user_id: int                      # только для проверки прав
     factory: Optional[str] = None     # None = все
     minutes: int
-    right_dt: Optional[str] = None    # ISO UTC, None = now
+    from_dt: Optional[str] = None     # ISO UTC, None = (now - minutes)
 
 
 class SchedulePayload(BaseModel):
@@ -316,10 +316,26 @@ def _validate_graph_request(req: GraphRequest, config_key: str, default_limit: i
     if req.minutes > max_minutes:
         raise HTTPException(status_code=400, detail=f"max_period={max_minutes} min")
 
-    right_dt = _parse_right_dt(req.right_dt)
-    if right_dt > datetime.now().astimezone() + timedelta(minutes=1):
-        raise HTTPException(status_code=400, detail="date in the future")
-    from_dt = right_dt - timedelta(minutes=req.minutes)
+    now = datetime.now().astimezone()
+    user_from = _parse_dt(req.from_dt)
+
+    if user_from is None:
+        # Пусто = последние N минут
+        right_dt = now
+        from_dt = right_dt - timedelta(minutes=req.minutes)
+    else:
+        # Задано «От» → период идёт вперёд на minutes
+        from_dt = user_from
+        right_dt = from_dt + timedelta(minutes=req.minutes)
+        if right_dt > now + timedelta(minutes=1):
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "Период залезает в будущее: "
+                    f"{from_dt:%Y-%m-%d %H:%M} + {req.minutes} мин > сейчас. "
+                    "Уменьшите период или сдвиньте дату назад."
+                ),
+            )
 
     all_sections = [s for s in config.sections() if s.startswith('Factory_')]
     if req.factory:
