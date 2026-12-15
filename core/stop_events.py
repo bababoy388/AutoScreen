@@ -27,7 +27,7 @@ DB_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'events.db'
 )
 CONFIG_PATH = 'config.ini'
-RAW_WINDOW = timedelta(minutes=2)
+RAW_WINDOW = timedelta(minutes=3)
 _TS_FMT = '%Y-%m-%dT%H:%M:%S.%f'  # всегда UTC, сравнивается как строка
 
 
