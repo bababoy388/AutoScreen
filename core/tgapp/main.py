@@ -141,7 +141,7 @@ class GraphRequest(BaseModel):
     user_id: int                      # только для проверки прав
     factory: Optional[str] = None     # None = все
     minutes: int
-    from_dt: Optional[str] = None     # ISO UTC, None = (now - minutes)
+    right_dt: Optional[str] = None   # ISO UTC, None = (now - minutes)
 
 
 class SchedulePayload(BaseModel):
@@ -317,16 +317,16 @@ def _validate_graph_request(req: GraphRequest, config_key: str, default_limit: i
         raise HTTPException(status_code=400, detail=f"max_period={max_minutes} min")
 
     now = datetime.now().astimezone()
-    user_from = _parse_dt(req.from_dt)
+    user_right = _parse_dt(req.right_dt)
 
-    if user_from is None:
+    if user_right is None:
         # Пусто = последние N минут
         right_dt = now
         from_dt = right_dt - timedelta(minutes=req.minutes)
     else:
         # Задано «От» → период идёт вперёд на minutes
-        from_dt = user_from
-        right_dt = from_dt + timedelta(minutes=req.minutes)
+        right_dt = user_right
+        from_dt = right_dt - timedelta(minutes=req.minutes)
         if right_dt > now + timedelta(minutes=1):
             raise HTTPException(
                 status_code=400,
@@ -371,10 +371,7 @@ async def _process_graph_task(req: GraphRequest, from_dt: datetime, right_dt: da
                 await _tg_send_message(chat_id, f"⚠️ Мельница {name} сейчас недоступна.")
                 continue
 
-            parser.from_time = _fmt_utc(from_dt)
-            parser.to_time = _fmt_utc(right_dt)
-            parser.from_local = from_dt
-            parser.to_local = right_dt
+            parser.set_custom_time_range(from_dt, right_dt)
 
             df = await asyncio.to_thread(parser.get_dataframe)
             if df is None or df.empty:
