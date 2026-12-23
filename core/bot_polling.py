@@ -903,12 +903,13 @@ async def cmd_get_graph(message: types.Message):
         )
         return
 
+    now = datetime.now().astimezone()
     if right_dt is None:
-        right_dt = datetime.now().astimezone()
-    else:
-        if right_dt > datetime.now().astimezone():
-            await message.reply("❌ Указанная дата в будущем. Используйте прошедшее время.")
-            return
+        right_dt = now
+    elif right_dt > now:
+        await message.reply("❌ Указанная дата в будущем. Используйте прошедшее время.")
+        return
+
 
     config = read_config()
     max_minutes = get_limit(config, 'max_graph_minutes', 2880)
