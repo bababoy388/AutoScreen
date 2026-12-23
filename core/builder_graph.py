@@ -8,7 +8,12 @@ from core.tools import log_error
 
 
 class PlotConfig:
-    def __init__(self, config_path='config.ini'):
+    def __init__(self, config_path=None):
+        if config_path is None:
+            config_path = os.path.join(
+                os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                'config.ini',
+            )
         self.config = configparser.ConfigParser(interpolation=None)
         self.config.read(config_path, encoding='utf-8')
         self.output_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'graphs')
@@ -79,7 +84,7 @@ class PlotConfig:
             figsize_str = self.config.get(subplot_section, 'figsize', fallback='12,8')
             try:
                 figsize = tuple(map(int, figsize_str.split(',')))
-            except:
+            except (TypeError, ValueError):
                 figsize = (12, 8)
 
             grid = self.config.getboolean(subplot_section, 'grid', fallback=True)

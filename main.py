@@ -3,6 +3,7 @@ import time
 import threading
 import asyncio
 import multiprocessing
+import os
 from datetime import datetime
 
 from core.parser import Parser
@@ -14,6 +15,9 @@ from core.bot_polling import dp, bot
 from core.raw_process import raw_process_main
 from core.stop_events import check_and_handle_stop
 
+
+PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+CONFIG_PATH = os.path.join(PROJECT_ROOT, 'config.ini')
 
 
 def get_subplot_schedule(subplot_params, global_config):
@@ -72,7 +76,7 @@ def send_subplot(subplot_section, config, sender, plotter, now):
                 sender.send_document_bytes(
                     csv_bytes,
                     filename=safe_name,
-                                        caption=f"CSV {time_range} {caption}"
+                    caption=f"CSV {time_range} {caption}",
                 )
             except Exception as e:
                 log_error(f"Ошибка отправки CSV для {subplot_section}: {e}")
@@ -96,7 +100,7 @@ def worker_loop():
     while True:
         try:
             config = configparser.ConfigParser(interpolation=None)
-            config.read('config.ini', encoding='utf-8')
+            config.read(CONFIG_PATH, encoding='utf-8')
 
             global_schedule = {
                 'mode': config.get('Schedule', 'mode', fallback='once'),
@@ -113,7 +117,7 @@ def worker_loop():
                 time.sleep(CHECK_INTERVAL)
                 continue
 
-            plotter = PlotConfig('config.ini')
+            plotter = PlotConfig(CONFIG_PATH)
             now = datetime.now().astimezone()
             today = now.date()
             now_time = now.time()

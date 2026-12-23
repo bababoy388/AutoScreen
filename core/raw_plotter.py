@@ -13,7 +13,12 @@ from core.tools import log_error
 
 
 class RawPlotConfig:
-    def __init__(self, config_path='config.ini'):
+    def __init__(self, config_path=None):
+        if config_path is None:
+            config_path = os.path.join(
+                os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                'config.ini',
+            )
         self.config_path = config_path
 
     # ------------------------------------------------------------------

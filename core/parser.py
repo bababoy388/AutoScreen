@@ -4,6 +4,8 @@ import zipfile
 import pandas as pd
 import requests
 from datetime import datetime, timedelta, timezone
+
+from core.file_naming import add_export_timestamp
 from core.tools import retry_request, log_error
 
 
@@ -30,13 +32,17 @@ class Parser:
         self._zip_bytes = None
         self._csv_bytes = None
         self._csv_filename = None
+        self._csv_export_filename = None
         self._zip_filename = None
+
 
         # --- кэш сырых данных (RawData) ---
         self._raw_zip_bytes = None
         self._raw_csv_bytes = None
         self._raw_csv_filename = None
+        self._raw_csv_export_filename = None
         self._raw_zip_filename = None
+
 
     # ------------------------------------------------------------------
     # Общие утилиты
@@ -169,7 +175,12 @@ class Parser:
         return self._csv_bytes
 
     def get_raw_csv_filename(self) -> str:
-        return self._csv_filename or "processed.csv"
+        if self._csv_export_filename is None:
+            self._csv_export_filename = add_export_timestamp(
+                self._csv_filename or "processed.csv"
+            )
+        return self._csv_export_filename
+
 
     def get_raw_zip_filename(self) -> str:
         return self._zip_filename or "processed.zip"
@@ -245,7 +256,12 @@ class Parser:
         return self._raw_csv_bytes
 
     def get_raw_data_csv_filename(self) -> str:
-        return self._raw_csv_filename or "raw.csv"
+        if self._raw_csv_export_filename is None:
+            self._raw_csv_export_filename = add_export_timestamp(
+                self._raw_csv_filename or "raw.csv"
+            )
+        return self._raw_csv_export_filename
+
 
     def get_raw_data_zip_filename(self) -> str:
         return self._raw_zip_filename or "raw.zip"

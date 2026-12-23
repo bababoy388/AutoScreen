@@ -4,6 +4,7 @@ import zipfile
 from datetime import datetime, timedelta, timezone
 import re
 import asyncio
+import os
 from aiogram import Bot, Dispatcher, types, F
 from aiogram.filters import Command
 from aiogram.client.session.aiohttp import AiohttpSession
@@ -18,12 +19,14 @@ from core.telegram_sender import TelegramSender
 from core.stop_events import check_and_handle_stop
 
 
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CONFIG_PATH = os.path.join(PROJECT_ROOT, 'config.ini')
+
 config = configparser.ConfigParser()
-config.read('config.ini', encoding='utf-8')
+config.read(CONFIG_PATH, encoding='utf-8')
 TOKEN = config.get('Telegram', 'token')
 WEB_APP_URL = "https://billion-exhibition-complimentary-packets.trycloudflare.com"
 MINI_APP_LINK = "https://t.me/smartmill_bot?startapp"
-CONFIG_PATH = 'config.ini'
 session = AiohttpSession()
 bot = Bot(token=TOKEN, session=session)
 dp = Dispatcher()
@@ -157,10 +160,9 @@ async def cmd_menu(message: Message):
     builder.row(
         InlineKeyboardButton(
             text="Открыть веб-меню",
-            url=MINI_APP_LINK  
+            url=MINI_APP_LINK,
         )
     )
-    
     await message.answer(
         text="Нажмите на кнопку ниже, чтобы открыть приложение:",
         reply_markup=builder.as_markup()
@@ -647,9 +649,10 @@ async def cmd_get_raw(message: types.Message):
         )
         return
 
+    now = datetime.now().astimezone()
     if right_dt is None:
-        right_dt = datetime.now().astimezone()
-    elif right_dt > datetime.now().astimezone():
+        right_dt = now
+    elif right_dt > now:
         await message.reply("❌ Указанная дата в будущем.")
         return
 
@@ -676,7 +679,7 @@ async def cmd_get_raw(message: types.Message):
         name = params.get('msg', section)
 
         try:
-                        # Скачиваем ВСЕ поля (DEFAULT_RAW_FIELDS в Parser), чтобы CSV был полным.
+            # Скачиваем ВСЕ поля (DEFAULT_RAW_FIELDS в Parser), чтобы CSV был полным.
             # График по-прежнему строится только по колонкам из raw_plot_N.
             parser = Parser(
                 mill_uuid=params.get('milluuid'),
@@ -903,14 +906,13 @@ async def cmd_get_graph(message: types.Message):
         )
         return
 
+
     now = datetime.now().astimezone()
     if right_dt is None:
         right_dt = now
     elif right_dt > now:
         await message.reply("❌ Указанная дата в будущем. Используйте прошедшее время.")
         return
-
-
     config = read_config()
     max_minutes = get_limit(config, 'max_graph_minutes', 2880)
 
@@ -964,14 +966,7 @@ async def cmd_get_graph(message: types.Message):
                 await message.reply(f"⚠️ Мельница {name} сейчас недоступна.")
                 continue
 
-            def fmt(dt):
-                dt_utc = dt.astimezone(timezone.utc)
-                return dt_utc.strftime('%Y-%m-%dT%H:%M:%S.') + f"{dt_utc.microsecond // 1000:03d}Z"
-
-            parser.from_time = fmt(from_dt)
-            parser.to_time = fmt(right_dt)
-            parser.from_local = from_dt
-            parser.to_local = right_dt
+            parser.set_custom_time_range(from_dt, right_dt)
 
             df = parser.get_dataframe()
             if df.empty:
@@ -995,7 +990,7 @@ async def cmd_get_graph(message: types.Message):
 
             # Проверка остановки — только если окно заканчивается «сейчас»,
             # иначе для исторического периода данные всегда выглядят «устаревшими»
-            is_live = (datetime.now().astimezone() - right_dt) <= timedelta(minutes=1)
+            is_live = (now - right_dt) <= timedelta(minutes=1)
             if is_live:
                 stop_sender = TelegramSender(TOKEN, message.chat.id)
                 await asyncio.to_thread(

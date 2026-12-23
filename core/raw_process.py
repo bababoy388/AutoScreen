@@ -6,6 +6,7 @@ import configparser
 import time
 import io
 import zipfile
+import os
 from datetime import datetime
 
 from core.parser import Parser
@@ -14,7 +15,9 @@ from core.tools import log_error
 from core.raw_plotter import RawPlotConfig
 
 
-CONFIG_PATH = 'config.ini'
+CONFIG_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config.ini'
+)
 WAIT_ON_ERROR = 60
 CHECK_INTERVAL = 5
 
@@ -49,7 +52,7 @@ def _send_raw(section, config, sender, now, raw_plotter):
     name = params.get('msg', section)
 
     try:
-                # Скачиваем ВСЕ поля (DEFAULT_RAW_FIELDS в Parser), чтобы CSV был полным.
+        # Скачиваем ВСЕ поля (DEFAULT_RAW_FIELDS в Parser), чтобы CSV был полным.
         # График по-прежнему строится только по колонкам из raw_plot_N.
         parser = Parser(
             mill_uuid=params.get('milluuid'),
