@@ -99,13 +99,67 @@ class Parser:
         encoded_name = requests.utils.quote(file_name, safe='')
         url = f"http://{self.host}:{self.port}/api/RawData/download"
         params = {"fileName": encoded_name, "millUuid": self.mill_uuid}
-        try:
-            resp = retry_request(lambda: requests.get(url, params=params, timeout=600))
-            resp.raise_for_status()
-            return resp.content
-        except Exception as e:
-            log_error(f"Ошибка скачивания ZIP {file_name}: {e}")
-            raise
+        started = time.perf_counter()
+        log_debug(
+            f'ZIP download request start url={url} file={file_name!r} '
+            f'mill_uuid={self.mill_uuid}'
+        )
+
+        # Не используем response.content: requests ждёт весь файл и при
+        # зависании удалённого API не даёт понять, идёт ли передача данных.
+        # Потоковое чтение позволяет видеть прогресс и отдельно ограничить
+        # подключение и чтение ответа.
+        last_error = None
+        for attempt in range(1, 4):
+            response = None
+            try:
+                log_debug(f'ZIP download attempt {attempt}/3 start')
+                response = requests.get(
+                    url,
+                    params=params,
+                    stream=True,
+                    timeout=(15, 120),
+                )
+                log_debug(
+                    f'ZIP download headers status={response.status_code} '
+                    f'content_length={response.headers.get("Content-Length", "unknown")!r}'
+                )
+                response.raise_for_status()
+
+                content = io.BytesIO()
+                downloaded = 0
+                next_log_at = 10 * 1024 * 1024
+                for chunk in response.iter_content(chunk_size=1024 * 1024):
+                    if not chunk:
+                        continue
+                    content.write(chunk)
+                    downloaded += len(chunk)
+                    if downloaded >= next_log_at:
+                        log_debug(
+                            f'ZIP download progress file={file_name!r} '
+                            f'bytes={downloaded} elapsed={time.perf_counter() - started:.2f}s'
+                        )
+                        next_log_at += 10 * 1024 * 1024
+
+                result = content.getvalue()
+                log_debug(
+                    f'ZIP download done file={file_name!r} bytes={len(result)} '
+                    f'elapsed={time.perf_counter() - started:.2f}s'
+                )
+                return result
+            except requests.RequestException as exc:
+                last_error = exc
+                log_error(
+                    f'ZIP download attempt {attempt}/3 failed file={file_name!r}: {exc}'
+                )
+                if attempt < 3:
+                    time.sleep(2 ** (attempt - 1))
+            finally:
+                if response is not None:
+                    response.close()
+
+        log_exception(f'ZIP download failed file={file_name!r}: {last_error}')
+        raise last_error
 
     # ------------------------------------------------------------------
     # ProcessedData (для графика)
