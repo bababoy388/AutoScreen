@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 from core.plot_csv_columns import load_config, load_plot_data, make_plot
-from core.tools import log_error
+from core.tools import log_debug, log_error, log_exception
 
 
 class RawPlotConfig:
@@ -51,6 +51,8 @@ class RawPlotConfig:
         """
         Строит график по df, используя raw_plot_N из секции завода в config.ini.
         """
+        started = __import__('time').perf_counter()
+        log_debug(f'Raw plot start section={section} rows={len(df)} cols={len(df.columns)}')
         cfg = configparser.ConfigParser(interpolation=None)
         cfg.read(self.config_path, encoding='utf-8')
 
@@ -129,6 +131,10 @@ class RawPlotConfig:
         # сериализацию, повторное чтение CSV и работу matplotlib. Оригинальный
         # DataFrame при этом не меняем: полный CSV отправляется отдельно.
         plot_df = self._downsample_for_plot(df)
+        log_debug(
+            f'Raw plot downsample section={section} rows={len(df)} '
+            f'plot_rows={len(plot_df)}'
+        )
 
         # Сохраняем во временный JSON
         fd_json, tmp_json = tempfile.mkstemp(suffix='.json', prefix='plot_cfg_')
@@ -144,7 +150,14 @@ class RawPlotConfig:
             loaded_cfg = load_config(Path(tmp_json))
             x_values, series_data = load_plot_data(loaded_cfg, Path(tmp_csv))
             out_path, _ = make_plot(loaded_cfg, x_values, series_data)
+            log_debug(
+                f'Raw plot done section={section} output={out_path} '
+                f'elapsed={__import__("time").perf_counter() - started:.2f}s'
+            )
             return str(out_path)
+        except Exception as e:
+            log_exception(f'Raw plot failed section={section}: {e}')
+            raise
         finally:
             try:
                 os.remove(tmp_json)

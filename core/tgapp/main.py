@@ -10,6 +10,7 @@ import sys
 import io
 import zipfile
 import asyncio
+import time
 import hashlib
 import hmac
 import json
@@ -27,6 +28,7 @@ if _PROJECT_ROOT not in sys.path:
 from core.parser import Parser              # noqa: E402
 from core.builder_graph import PlotConfig   # noqa: E402
 from core.raw_plotter import RawPlotConfig  # noqa: E402
+from core.tools import log_debug, log_exception  # noqa: E402
 
 app = FastAPI()
 
@@ -166,26 +168,57 @@ def _fmt_utc(dt: datetime) -> str:
 
 
 async def _tg_send_message(chat_id: int, text: str) -> None:
+    started = time.perf_counter()
+    log_debug(f'Telegram async sendMessage start chat_id={chat_id} chars={len(text)}')
     try:
         await get_bot().send_message(chat_id, text, parse_mode=None)
+        log_debug(
+            f'Telegram async sendMessage done chat_id={chat_id} '
+            f'elapsed={time.perf_counter() - started:.2f}s'
+        )
     except Exception as e:
-        print(f"[tg_send_message] {chat_id}: {e}")
+        log_exception(f'Telegram async sendMessage failed chat_id={chat_id}: {e}')
+        raise
 
 
 async def _tg_send_photo(chat_id: int, path: str, caption: str) -> None:
+    file_size = os.path.getsize(path)
+    started = time.perf_counter()
+    log_debug(
+        f'Telegram async sendPhoto start chat_id={chat_id} '
+        f'file={path} bytes={file_size}'
+    )
     try:
         await get_bot().send_photo(chat_id, FSInputFile(path), caption=caption)
+        log_debug(
+            f'Telegram async sendPhoto done chat_id={chat_id} '
+            f'elapsed={time.perf_counter() - started:.2f}s'
+        )
     except Exception as e:
-        print(f"[tg_send_photo] {chat_id}: {e}")
+        log_exception(f'Telegram async sendPhoto failed chat_id={chat_id}: {e}')
+        raise
 
 
 async def _tg_send_document(chat_id: int, data: bytes, filename: str, caption: str) -> None:
+    started = time.perf_counter()
+    log_debug(
+        f'Telegram async sendDocument start chat_id={chat_id} '
+        f'file={filename} bytes={len(data)}'
+    )
     try:
         await get_bot().send_document(
             chat_id, BufferedInputFile(data, filename=filename), caption=caption
         )
+        log_debug(
+            f'Telegram async sendDocument done chat_id={chat_id} '
+            f'elapsed={time.perf_counter() - started:.2f}s'
+        )
     except Exception as e:
-        print(f"[tg_send_document] {chat_id}: {e}")
+        log_exception(
+            f'Telegram async sendDocument failed chat_id={chat_id} '
+            f'file={filename}: {e}'
+        )
+        raise
 
 
 # ---------- Модели ----------
@@ -436,7 +469,6 @@ async def _process_graph_task(req: GraphRequest, from_dt: datetime, right_dt: da
                 host=params.get('host'),
                 port=params.get('port'),
                 from_minutes=0, to_minutes=0,
-                raw_fields=raw_plotter.get_download_fields(section),
             )
             if not await asyncio.to_thread(parser.ping):
                 await _tg_send_message(chat_id, f"⚠️ Мельница {name} сейчас недоступна.")
@@ -480,11 +512,16 @@ async def _process_raw_task(req: GraphRequest, from_dt: datetime, right_dt: date
         params = dict(config.items(section))
         name = params.get('msg', section)
         try:
+            log_debug(
+                f'MiniApp /api/raw start section={section} chat_id={chat_id} '
+                f'range={from_dt.isoformat()}..{right_dt.isoformat()}'
+            )
             parser = Parser(
                 mill_uuid=params.get('milluuid'),
                 host=params.get('host'),
                 port=params.get('port'),
                 from_minutes=0, to_minutes=0,
+                raw_fields=raw_plotter.get_download_fields(section),
             )
             parser.set_custom_time_range(from_dt, right_dt)
 
@@ -493,12 +530,14 @@ async def _process_raw_task(req: GraphRequest, from_dt: datetime, right_dt: date
                 continue
 
             df = await asyncio.to_thread(parser.fetch_raw_data)
+            log_debug(f'MiniApp /api/raw data ready section={section} rows={len(df)}')
             if df is None or df.empty:
                 await _tg_send_message(chat_id, f"⚠️ Сырые данные для {name} за {time_range_str} пусты.")
                 continue
 
             try:
                 saved_path = await asyncio.to_thread(raw_plotter.build_raw_plot, df, section)
+                log_debug(f'MiniApp /api/raw plot ready section={section} path={saved_path}')
                 if saved_path and os.path.exists(saved_path):
                     await _tg_send_photo(chat_id, saved_path, caption=f"RAW [{time_range_str}] {name}")
             except Exception as e:
@@ -517,7 +556,9 @@ async def _process_raw_task(req: GraphRequest, from_dt: datetime, right_dt: date
                 f"{section}__{csv_name}",
                 f"CSV RAW [{time_range_str}] {name}",
             )
+            log_debug(f'MiniApp /api/raw done section={section}')
         except Exception as e:
+            log_exception(f'MiniApp /api/raw failed section={section}: {e}')
             await _tg_send_message(chat_id, f"❌ Ошибка raw {section}: {e}")
 
 

@@ -14,7 +14,7 @@ from core.parser import Parser
 from aiogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from core.builder_graph import PlotConfig
-from core.tools import log_error
+from core.tools import log_debug, log_error, log_exception
 from core.telegram_sender import TelegramSender
 from core.stop_events import check_and_handle_stop
 
@@ -679,6 +679,10 @@ async def cmd_get_raw(message: types.Message):
         name = params.get('msg', section)
 
         try:
+            log_debug(
+                f'Bot /get_raw start section={section} range={from_dt.isoformat()}..'
+                f'{right_dt.isoformat()}'
+            )
             # Берём только поля, заданные raw_fields; если настройка отсутствует,
             # Parser использует полный набор полей по умолчанию.
             parser = Parser(
@@ -698,6 +702,7 @@ async def cmd_get_raw(message: types.Message):
             await message.reply(f"⏳ Скачиваю сырые данные для {name}...")
 
             df = await asyncio.to_thread(parser.fetch_raw_data)
+            log_debug(f'Bot /get_raw data ready section={section} rows={len(df)}')
 
             if df.empty:
                 await message.reply(f"⚠️ Сырые данные для {name} за {time_range_str} пусты.")
@@ -708,6 +713,7 @@ async def cmd_get_raw(message: types.Message):
                 saved_path = await asyncio.to_thread(
                     raw_plotter.build_raw_plot, df, section
                 )
+                log_debug(f'Bot /get_raw plot ready section={section} path={saved_path}')
             except Exception as e:
                 log_error(f"Ошибка построения raw-графика для {section}: {e}")
                 await message.reply(f"⚠️ График для {name} не построен: {e}")
@@ -728,13 +734,22 @@ async def cmd_get_raw(message: types.Message):
                     zf.writestr(csv_name, csv_bytes)
                 csv_bytes = buf.getvalue()
                 csv_name = csv_name + '.zip'
+                log_debug(
+                    f'Bot /get_raw document compressed section={section} '
+                    f'bytes={len(csv_bytes)}'
+                )
 
+            log_debug(
+                f'Bot /get_raw Telegram document start section={section} '
+                f'file={csv_name!r} bytes={len(csv_bytes)}'
+            )
             await message.answer_document(
                 BufferedInputFile(csv_bytes, filename=f"{section}__{csv_name}"),
                 caption=f"CSV RAW [{time_range_str}] {name}",
             )
+            log_debug(f'Bot /get_raw done section={section}')
         except Exception as e:
-            log_error(f"Ошибка raw для {section}: {e}")
+            log_exception(f"Bot /get_raw failed section={section}: {e}")
             await message.reply(f"❌ Ошибка raw для {section}: {e}")
 
 @dp.message(Command("raw_period"))

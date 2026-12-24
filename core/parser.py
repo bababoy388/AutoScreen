@@ -3,10 +3,11 @@ import socket
 import zipfile
 import pandas as pd
 import requests
+import time
 from datetime import datetime, timedelta, timezone
 
 from core.file_naming import add_export_timestamp
-from core.tools import retry_request, log_error
+from core.tools import retry_request, log_debug, log_error, log_exception
 
 
 DEFAULT_RAW_FIELDS = [
@@ -198,23 +199,41 @@ class Parser:
         }
         if self.raw_fields:
             params["fields"] = ",".join(self.raw_fields)
+        started = time.perf_counter()
+        log_debug(
+            f'RawData/csv start host={self.host}:{self.port} '
+            f'range={self.from_time}..{self.to_time} fields={self.raw_fields}'
+        )
         try:
             resp = retry_request(lambda: requests.get(url, params=params, timeout=600))
             resp.raise_for_status()
             data = resp.json()
-            return data["fileName"]
+            file_name = data["fileName"]
+            log_debug(
+                f'RawData/csv done file={file_name!r} '
+                f'elapsed={time.perf_counter() - started:.2f}s'
+            )
+            return file_name
         except Exception as e:
-            log_error(f"Ошибка в _get_raw_zip_filename: {e}")
+            log_exception(f'RawData/csv failed host={self.host}:{self.port}: {e}')
             raise
 
     def _download_raw_zip_bytes(self, file_name):
+        started = time.perf_counter()
+        log_debug(f'Raw ZIP download start file={file_name!r}')
         content = self._download_zip(file_name)
         self._raw_zip_bytes = io.BytesIO(content)
         self._raw_zip_bytes.seek(0)
         self._raw_zip_filename = file_name
+        log_debug(
+            f'Raw ZIP download done file={file_name!r} bytes={len(content)} '
+            f'elapsed={time.perf_counter() - started:.2f}s'
+        )
         return self._raw_zip_bytes
 
     def _extract_raw_csv_from_zip(self, zip_bytes):
+        started = time.perf_counter()
+        log_debug(f'Raw ZIP extraction start bytes={len(zip_bytes.getvalue())}')
         try:
             zip_bytes.seek(0)
             with zipfile.ZipFile(zip_bytes) as zf:
@@ -224,9 +243,15 @@ class Parser:
                 self._raw_csv_filename = csv_names[0]
                 self._raw_csv_bytes = zf.read(self._raw_csv_filename)
             zip_bytes.seek(0)
-            return pd.read_csv(io.BytesIO(self._raw_csv_bytes))
+            df = pd.read_csv(io.BytesIO(self._raw_csv_bytes))
+            log_debug(
+                f'Raw CSV parsed file={self._raw_csv_filename!r} '
+                f'bytes={len(self._raw_csv_bytes)} rows={len(df)} cols={len(df.columns)} '
+                f'elapsed={time.perf_counter() - started:.2f}s'
+            )
+            return df
         except Exception as e:
-            log_error(f"Ошибка в _extract_raw_csv_from_zip: {e}")
+            log_exception(f'Raw ZIP/CSV extraction failed: {e}')
             raise
 
     def fetch_raw_data(self):
@@ -238,9 +263,15 @@ class Parser:
           - get_raw_data_csv_filename()
           - get_raw_data_zip_filename()
         """
+        started = time.perf_counter()
+        log_debug('fetch_raw_data start')
         file_name = self._get_raw_zip_filename()
         zip_bytes = self._download_raw_zip_bytes(file_name)
         df = self._extract_raw_csv_from_zip(zip_bytes)
+        log_debug(
+            f'fetch_raw_data done file={file_name!r} rows={len(df)} '
+            f'elapsed={time.perf_counter() - started:.2f}s'
+        )
         return df
 
     # --- геттеры сырых RawData ---

@@ -11,7 +11,7 @@ from datetime import datetime
 
 from core.parser import Parser
 from core.telegram_sender import TelegramSender
-from core.tools import log_error
+from core.tools import log_debug, log_error, log_exception
 from core.raw_plotter import RawPlotConfig
 
 
@@ -52,6 +52,7 @@ def _send_raw(section, config, sender, now, raw_plotter):
     name = params.get('msg', section)
 
     try:
+        log_debug(f'Raw scheduled job start section={section} name={name!r}')
         # Берём только поля, заданные raw_fields; если настройка отсутствует,
         # Parser использует полный набор полей по умолчанию.
         parser = Parser(
@@ -68,6 +69,7 @@ def _send_raw(section, config, sender, now, raw_plotter):
             return
 
         df = parser.fetch_raw_data()
+        log_debug(f'Raw scheduled data ready section={section} rows={len(df)}')
 
         from_str = parser.from_local.strftime('%Y-%m-%d %H:%M')
         to_str = parser.to_local.strftime('%Y-%m-%d %H:%M')
@@ -100,8 +102,9 @@ def _send_raw(section, config, sender, now, raw_plotter):
             filename=f"{section}__{csv_name}",
             caption=f"CSV RAW {time_range} {name}",
         )
+        log_debug(f'Raw scheduled job done section={section}')
     except Exception as e:
-        log_error(f"Ошибка в _send_raw для {section}: {e}")
+        log_exception(f"Raw scheduled job failed section={section}: {e}")
         raise
 
 
