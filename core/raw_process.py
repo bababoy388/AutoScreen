@@ -41,7 +41,7 @@ def _prepare_document(csv_bytes, csv_name):
     """Если файл больше 40 МБ, сжимаем в ZIP, чтобы Telegram не выдал 413."""
     if len(csv_bytes) > 40 * 1024 * 1024:
         buf = io.BytesIO()
-        with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+        with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=1) as zf:
             zf.writestr(csv_name, csv_bytes)
         return buf.getvalue(), csv_name + '.zip'
     return csv_bytes, csv_name
@@ -52,14 +52,15 @@ def _send_raw(section, config, sender, now, raw_plotter):
     name = params.get('msg', section)
 
     try:
-        # Скачиваем ВСЕ поля (DEFAULT_RAW_FIELDS в Parser), чтобы CSV был полным.
-        # График по-прежнему строится только по колонкам из raw_plot_N.
+        # Берём только поля, заданные raw_fields; если настройка отсутствует,
+        # Parser использует полный набор полей по умолчанию.
         parser = Parser(
             mill_uuid=params.get('milluuid'),
             host=params.get('host'),
             port=params.get('port'),
             from_minutes=int(params.get('raw_from_minutes', '-10')),
             to_minutes=int(params.get('raw_to_minutes', '0')),
+            raw_fields=raw_plotter.get_download_fields(section),
         )
 
         if not parser.ping():

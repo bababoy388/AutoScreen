@@ -165,6 +165,7 @@ def send_raw_for_event(section: str, params: dict, stop_time: datetime,
         port=params.get('port'),
         from_minutes=0,
         to_minutes=0,
+        raw_fields=raw_plotter.get_download_fields(section),
     )
     parser.set_custom_time_range(from_local, to_local)
 
@@ -194,7 +195,7 @@ def send_raw_for_event(section: str, params: dict, stop_time: datetime,
     csv_name = parser.get_raw_data_csv_filename()
     if len(csv_bytes) > 40 * 1024 * 1024:
         buf = io.BytesIO()
-        with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+        with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=1) as zf:
             zf.writestr(csv_name, csv_bytes)
         csv_bytes, csv_name = buf.getvalue(), csv_name + '.zip'
 

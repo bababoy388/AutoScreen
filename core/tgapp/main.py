@@ -436,6 +436,7 @@ async def _process_graph_task(req: GraphRequest, from_dt: datetime, right_dt: da
                 host=params.get('host'),
                 port=params.get('port'),
                 from_minutes=0, to_minutes=0,
+                raw_fields=raw_plotter.get_download_fields(section),
             )
             if not await asyncio.to_thread(parser.ping):
                 await _tg_send_message(chat_id, f"⚠️ Мельница {name} сейчас недоступна.")
@@ -456,7 +457,7 @@ async def _process_graph_task(req: GraphRequest, from_dt: datetime, right_dt: da
             csv_name = parser.get_raw_csv_filename()
             if len(csv_bytes) > 40 * 1024 * 1024:
                 buf = io.BytesIO()
-                with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+                with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=1) as zf:
                     zf.writestr(csv_name, csv_bytes)
                 csv_bytes = buf.getvalue()
                 csv_name = csv_name + '.zip'
@@ -507,7 +508,7 @@ async def _process_raw_task(req: GraphRequest, from_dt: datetime, right_dt: date
             csv_name = parser.get_raw_data_csv_filename()
             if len(csv_bytes) > 40 * 1024 * 1024:
                 buf = io.BytesIO()
-                with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+                with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=1) as zf:
                     zf.writestr(csv_name, csv_bytes)
                 csv_bytes = buf.getvalue()
                 csv_name = csv_name + '.zip'
@@ -519,7 +520,6 @@ async def _process_raw_task(req: GraphRequest, from_dt: datetime, right_dt: date
         except Exception as e:
             await _tg_send_message(chat_id, f"❌ Ошибка raw {section}: {e}")
 
-    await _tg_send_message(chat_id, f"✅ Готово (raw) за {time_range_str}")
 
 
 # ---------- Endpoints: графики / сырые ----------

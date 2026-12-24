@@ -679,14 +679,15 @@ async def cmd_get_raw(message: types.Message):
         name = params.get('msg', section)
 
         try:
-            # Скачиваем ВСЕ поля (DEFAULT_RAW_FIELDS в Parser), чтобы CSV был полным.
-            # График по-прежнему строится только по колонкам из raw_plot_N.
+            # Берём только поля, заданные raw_fields; если настройка отсутствует,
+            # Parser использует полный набор полей по умолчанию.
             parser = Parser(
                 mill_uuid=params.get('milluuid'),
                 host=params.get('host'),
                 port=params.get('port'),
                 from_minutes=0,
                 to_minutes=0,
+                raw_fields=raw_plotter.get_download_fields(section),
             )
             parser.set_custom_time_range(from_dt, right_dt)
 
@@ -723,7 +724,7 @@ async def cmd_get_raw(message: types.Message):
             # Zipping if > 40MB
             if len(csv_bytes) > 40 * 1024 * 1024:
                 buf = io.BytesIO()
-                with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+                with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=1) as zf:
                     zf.writestr(csv_name, csv_bytes)
                 csv_bytes = buf.getvalue()
                 csv_name = csv_name + '.zip'

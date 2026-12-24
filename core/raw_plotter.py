@@ -124,6 +124,12 @@ class RawPlotConfig:
             "grid": True
         }
 
+        # График не должен пытаться рисовать каждую строку большого raw-файла.
+        # Миллион точек всё равно не различим на изображении и сильно замедляет
+        # сериализацию, повторное чтение CSV и работу matplotlib. Оригинальный
+        # DataFrame при этом не меняем: полный CSV отправляется отдельно.
+        plot_df = self._downsample_for_plot(df)
+
         # Сохраняем во временный JSON
         fd_json, tmp_json = tempfile.mkstemp(suffix='.json', prefix='plot_cfg_')
         with os.fdopen(fd_json, 'w', encoding='utf-8') as f:
@@ -134,7 +140,7 @@ class RawPlotConfig:
         os.close(fd_csv)
 
         try:
-            df.to_csv(tmp_csv, index=False)
+            plot_df.to_csv(tmp_csv, index=False)
             loaded_cfg = load_config(Path(tmp_json))
             x_values, series_data = load_plot_data(loaded_cfg, Path(tmp_csv))
             out_path, _ = make_plot(loaded_cfg, x_values, series_data)
@@ -148,3 +154,18 @@ class RawPlotConfig:
                 os.remove(tmp_csv)
             except OSError:
                 pass
+
+    @staticmethod
+    def _downsample_for_plot(df, max_points=50_000):
+        """Return an evenly sampled view for plotting large raw datasets."""
+        if df is None or len(df) <= max_points:
+            return df
+
+        # Не используем df.sample(): для временного/последовательного сигнала
+        # важно сохранить порядок точек и начало/конец диапазона.
+        last_index = len(df) - 1
+        positions = [
+            (index * last_index) // (max_points - 1)
+            for index in range(max_points)
+        ]
+        return df.iloc[positions]
