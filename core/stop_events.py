@@ -29,7 +29,15 @@ DB_PATH = os.path.join(
 CONFIG_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config.ini'
 )
-RAW_WINDOW = timedelta(minutes=3)
+
+# Окно выгрузки сырых данных вокруг момента остановки:
+#   [stop_time - RAW_WINDOW_BEFORE; stop_time + RAW_FADE_AFTER]
+# RAW_FADE_AFTER — «хвост затухания»: run_column уже упал, но сырые сигналы
+# (скорость, ток и т.п.) ещё доигрывают ~1 минуту. Без него окно визуально
+# сдвинуто влево и последние реальные данные в выгрузку не попадают.
+RAW_WINDOW_BEFORE = timedelta(minutes=2)
+RAW_FADE_AFTER    = timedelta(minutes=1)
+
 _TS_FMT = '%Y-%m-%dT%H:%M:%S.%f'  # всегда UTC, сравнивается как строка
 
 
@@ -151,12 +159,24 @@ def detect_stop(df: pd.DataFrame, params: dict, now_utc: datetime = None):
 
 def send_raw_for_event(section: str, params: dict, stop_time: datetime,
                        sender, event_id: int, raw_plotter: RawPlotConfig = None) -> bool:
-    """Отправляет график и полный CSV сырых данных за RAW_WINDOW до stop_time."""
+    """
+    Отправляет график и полный CSV сырых данных за окно
+    [stop_time - RAW_WINDOW_BEFORE; stop_time + RAW_FADE_AFTER]:
+    до остановки — нормальная работа, после — «хвост затухания».
+    """
     name = params.get('msg', section)
     raw_plotter = raw_plotter or RawPlotConfig(CONFIG_PATH)
 
-    to_local = stop_time.astimezone()
-    from_local = to_local - RAW_WINDOW
+    stop_local = stop_time.astimezone()
+    from_local = stop_local - RAW_WINDOW_BEFORE
+    to_local   = stop_local + RAW_FADE_AFTER
+
+    # Если событие поймано прямо в момент остановки, правая граница может
+    # оказаться в будущем — тогда обрезаем по «сейчас».
+    now_local = datetime.now().astimezone()
+    if to_local > now_local:
+        to_local = now_local
+
     time_range = f"[{from_local:%Y-%m-%d %H:%M:%S} - {to_local:%Y-%m-%d %H:%M:%S}]"
 
     parser = Parser(
@@ -227,9 +247,13 @@ def check_and_handle_stop(section: str, params: dict, df: pd.DataFrame, sender):
 
         name = params.get('msg', section)
         event_id = add_event(section, stop_time, 'detected')
+
+        before_min = int(RAW_WINDOW_BEFORE.total_seconds() // 60)
+        after_min  = int(RAW_FADE_AFTER.total_seconds() // 60)
         sender.send_message(
             f"⛔ {name}: мельница не в работе, остановка ~{stop_time.astimezone():%Y-%m-%d %H:%M:%S}. "
-            f"Уведомления не было — зарегистрировано событие #{event_id}, выгружаю сырые данные за 2 мин."
+            f"Уведомления не было — зарегистрировано событие #{event_id}, "
+            f"выгружаю сырые данные [{before_min}+{after_min} мин]."
         )
         if send_raw_for_event(section, params, stop_time, sender, event_id):
             mark_raw_sent(event_id)
